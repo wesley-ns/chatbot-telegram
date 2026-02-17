@@ -1,0 +1,340 @@
+{
+  "name": "workflow-chatbot-telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1200,
+        272
+      ],
+      "id": "bd7bdd83-e969-4e0d-b07d-23971d5a5ebe",
+      "name": "Telegram Trigger",
+      "webhookId": "7312fa3a-5ddc-4ae6-a803-218233055fb3"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3cdf5c03-477e-4aee-9be0-fd2e8668c95d",
+              "name": "queue",
+              "value": "={{\n  (() => {\n  // Variável para normalização de acentuação e espaços\n  const normalize = (str) =>\n    str\n      .normalize('NFD')                    // separa acentos\n      .replace(/[\\u0300-\\u036f]/g, '')     // remove acentos\n      .replace(/[^\\w\\s-]/g, '')            // remove caracteres estranhos\n      .replace(/\\s+/g, ' ')                // normaliza espaços\n      .trim();\n  \n  const input = $json.message.text\n\n  if (!input || typeof input !== 'string') return \"\";\n  \n  // Valida o formato esperado (cidade,uf)\n  const partes = input.split(',');\n  if (partes.length !== 2) return \"\";\n  \n  let [cidade, uf] = partes.map(normalize);\n  \n  // Valida a cidade\n  if (!cidade) return \"\";\n  \n  // Valida o UF (2 caracteres)\n  uf = uf.toUpperCase();\n  if (!/^[A-Z]{2}$/.test(uf)) return \"\";\n  \n  // Formata a string de cidade\n  const cidadeFormatada = cidade\n    .toLowerCase()\n    .split(' ')\n    .map(p => p.charAt(0).toUpperCase() + p.slice(1))\n    .join(' ');\n  \n  // Valida a cidade depois da formatação\n  if (!cidadeFormatada) return \"\";\n  \n  return `${cidadeFormatada},${uf},BR`;\n  })()\n}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -976,
+        272
+      ],
+      "id": "9862f06d-398f-40d4-aaa4-a4a192f05e63",
+      "name": "FormataQueue"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "dc282948-2f5e-4d64-ae71-a676925035e2",
+              "leftValue": "={{ $json.queue }}",
+              "rightValue": "=",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -752,
+        272
+      ],
+      "id": "a111be00-9717-45ed-a069-e3a39022acdf",
+      "name": "ValidaQueue"
+    },
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.queue }}"
+            },
+            {
+              "name": "units",
+              "value": "metric"
+            },
+            {
+              "name": "lang",
+              "value": "pt_br"
+            },
+            {
+              "name": "appid",
+              "value": "={{ $env.OPENWEATHER_API_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -528,
+        192
+      ],
+      "id": "87d14528-0235-42e2-8cee-0f1e7ecaa9d6",
+      "name": "HTTP Request",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "bc59e69d-582a-486a-aed8-ed1bd716a128",
+              "leftValue": "={{ $json.cod }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "82a17504-faac-464b-b32f-758e24a47ea1",
+              "leftValue": "={{ $json.name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "0a105ee3-1286-4bef-99bc-1896a357b996",
+              "leftValue": "={{ $json.name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "caffee77-b9be-4e98-8dce-e3056b1f5ea2",
+              "leftValue": "={{ $json.main.temp }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "9ca250b2-806c-46d6-9c46-51dbdee39320",
+              "leftValue": "={{ $json.main.temp }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -304,
+        192
+      ],
+      "id": "ad0dbbf6-2947-453a-b77e-8744c18cdaea",
+      "name": "ValidaRequest"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "96967b94-7145-46f3-acbd-f8a7e4057457",
+              "name": "text",
+              "value": "={{ `🌤️ A temperatura em ${$json.name} é de ${Math.round($json.main.temp)}°C` }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -80,
+        144
+      ],
+      "id": "33fa6fec-b914-4a2f-beb7-ade5597fae25",
+      "name": "FormataRetorno"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "❌ Cidade não encontrada. Use o formato Cidade,UF (ex.: São Paulo,SP).",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -80,
+        368
+      ],
+      "id": "661ef589-e7fd-45d5-bd66-fc0175ab73af",
+      "name": "EnviaErro",
+      "webhookId": "7c6a587f-499b-4e7f-832d-58790e44a982"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        144,
+        144
+      ],
+      "id": "75bfe25a-7e13-43cb-9e9e-a144caeaa751",
+      "name": "EnviaTemperaturaCidade",
+      "webhookId": "4e5bf905-b5ef-4752-b140-8d53e81c3e07"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "FormataQueue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FormataQueue": {
+      "main": [
+        [
+          {
+            "node": "ValidaQueue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ValidaQueue": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "EnviaErro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "ValidaRequest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ValidaRequest": {
+      "main": [
+        [
+          {
+            "node": "FormataRetorno",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "EnviaErro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FormataRetorno": {
+      "main": [
+        [
+          {
+            "node": "EnviaTemperaturaCidade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "",
+  "meta": {
+    "instanceId": "4409064ae31152f5bfdbf356ce7cbc66abb9472d4eee3b0508142c826496d0eb"
+  },
+  "id": "lE02jy0BDt4vLbbhfHuyV",
+  "tags": []
+}
